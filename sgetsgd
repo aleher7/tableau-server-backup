@@ -1,0 +1,19 @@
+SELECT act.red_usuario_visita,
+       COUNT(*)                                                         AS total_origen,
+       SUM(CASE WHEN act.estado_visita IN ('Terminada','Terminado')
+                THEN 1 ELSE 0 END)                                      AS terminadas,
+       SUM(CASE WHEN ag.agente_wid IS NOT NULL THEN 1 ELSE 0 END)       AS con_agente_en_maestro,
+       SUM(CASE WHEN act.estado_visita IN ('Terminada','Terminado')
+                 AND ag.division IS NOT NULL THEN 1 ELSE 0 END)         AS deberian_estar_en_vm
+FROM anl_f_ifc_actividad act
+LEFT JOIN anl_m_ifc_agentes ag ON ag.agente_wid = act.agente_wid
+GROUP BY act.red_usuario_visita
+ORDER BY 5 DESC;
+
+
+
+SELECT red_usuario_visita, COUNT(DISTINCT id_visita) AS visitas_vm
+FROM CLABS_ANL_PRO.ANL_ACTIVIDAD_ESP
+WHERE id_visita IS NOT NULL
+GROUP BY red_usuario_visita
+ORDER BY 2 DESC;

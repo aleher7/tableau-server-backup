@@ -1,0 +1,53 @@
+WITH v AS (
+  SELECT IDCUENTA, ID_MES,
+         SUM(IMPORTE)         AS imp,
+         SUM(IMPORTE_A_FECHA) AS iaf,
+         SUM(PPTO)            AS ppto,
+         SUM(PPTO_A_FECHA)    AS paf
+  FROM CLABS_ANL_PRO.ANL_ESP_FINANZAS_SELFSERVICE
+  WHERE SOURCE = 'BALANCE'
+    AND ANIO = 23
+    AND TOTALES_PYG_OFICIAL <> 'NO INFORMADO'
+  GROUP BY IDCUENTA, ID_MES
+),
+c AS (
+  SELECT IDCUENTA
+  FROM (SELECT IDCUENTA FROM v GROUP BY IDCUENTA ORDER BY SUM(ABS(imp)) DESC)
+  WHERE ROWNUM = 1
+)
+SELECT v.IDCUENTA, v.ID_MES,
+       ROUND(v.imp, 2)  AS importe_mes,
+       ROUND(SUM(v.imp) OVER (PARTITION BY v.IDCUENTA ORDER BY v.ID_MES), 2) AS importe_acumulado_calculado,
+       ROUND(v.iaf, 2)  AS importe_a_fecha,
+       ROUND(v.ppto, 2) AS ppto_mes,
+       ROUND(SUM(v.ppto) OVER (PARTITION BY v.IDCUENTA ORDER BY v.ID_MES), 2) AS ppto_acumulado_calculado,
+       ROUND(v.paf, 2)  AS ppto_a_fecha
+FROM v JOIN c ON c.IDCUENTA = v.IDCUENTA
+ORDER BY v.ID_MES;
+
+
+
+
+
+
+
+WITH v AS (
+  SELECT IDCUENTA, ID_MES,
+         SUM(IMPORTE) AS imp, SUM(IMPORTE_A_FECHA) AS iaf,
+         SUM(PPTO) AS ppto, SUM(PPTO_A_FECHA) AS paf
+  FROM CLABS_ANL_PRO.ANL_ESP_FINANZAS_SELFSERVICE
+  WHERE SOURCE = 'BALANCE'
+    AND ANIO = 23
+    AND TOTALES_PYG_OFICIAL <> 'NO INFORMADO'
+  GROUP BY IDCUENTA, ID_MES
+),
+w AS (
+  SELECT IDCUENTA, ID_MES, iaf, paf,
+         SUM(imp)  OVER (PARTITION BY IDCUENTA ORDER BY ID_MES) AS acum_imp,
+         SUM(ppto) OVER (PARTITION BY IDCUENTA ORDER BY ID_MES) AS acum_ppto
+  FROM v
+)
+SELECT COUNT(*) AS filas_cuenta_mes,
+       SUM(CASE WHEN ABS(iaf - acum_imp)  > 0.01 THEN 1 ELSE 0 END) AS importe_no_cuadra,
+       SUM(CASE WHEN ABS(paf - acum_ppto) > 0.01 THEN 1 ELSE 0 END) AS ppto_no_cuadra
+FROM w;
